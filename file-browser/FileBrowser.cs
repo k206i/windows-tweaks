@@ -35,6 +35,7 @@ class BrowserForm : Form
     const int DwmUseImmersiveDarkMode = 20;
     const int ChangeDelayMs = 300;
     const int CancelledByUser = 1223;
+    const int WmClipboardUpdate = 0x031D;
 
     static readonly Color Background = Color.FromArgb(32, 32, 32);
 
@@ -80,6 +81,17 @@ class BrowserForm : Form
 
         int dpi = (int)NativeMethods.GetDpiForWindow(Handle);
         Size = new Size(WidthDip * dpi / 96, HeightDip * dpi / 96);
+        NativeMethods.AddClipboardFormatListener(Handle);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmClipboardUpdate)
+        {
+            PostClipboard();
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override async void OnLoad(EventArgs e)
@@ -96,6 +108,7 @@ class BrowserForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        NativeMethods.RemoveClipboardFormatListener(Handle);
         StopWatching();
         base.OnFormClosed(e);
     }
@@ -138,6 +151,7 @@ class BrowserForm : Form
             init["roots"] = ShellItems.GetRoots();
             init["accent"] = GetAccentColor();
             Post("init", init);
+            PostClipboard();
         }
 
         if (action == "folders" && path != null)
@@ -164,6 +178,105 @@ class BrowserForm : Form
         {
             ChooseBackground();
         }
+
+        List<string> paths = GetPaths(message);
+
+        if ((action == "copy" || action == "cut") && paths.Count > 0)
+        {
+            try
+            {
+                FileOperations.SetClipboard(paths, action == "cut");
+            }
+            catch (ExternalException)
+            {
+                Post("error", new Dictionary<string, object> { { "message", "Буфер обмена занят другой программой" } });
+            }
+        }
+
+        if (action == "paste" && path != null)
+        {
+            FileOperations.ClipboardFiles files = FileOperations.ReadClipboard();
+            if (files.Paths.Count > 0)
+            {
+                RunFileOperation(owner => FileOperations.Paste(owner, files, path), files.IsCut);
+            }
+        }
+
+        if (action == "delete" && paths.Count > 0)
+        {
+            RunFileOperation(owner => FileOperations.Delete(owner, paths), false);
+        }
+    }
+
+    static List<string> GetPaths(Dictionary<string, object> message)
+    {
+        var paths = new List<string>();
+        var values = message.ContainsKey("paths") ? message["paths"] as System.Collections.ArrayList : null;
+
+        if (values != null)
+        {
+            foreach (object value in values)
+            {
+                var path = value as string;
+                if (path != null)
+                {
+                    paths.Add(path);
+                }
+            }
+        }
+
+        return paths;
+    }
+
+    // A copy can take minutes, so it runs on its own thread while the shell shows the progress;
+    // the thread is not a background one, so closing the window does not cut a copy short
+    void RunFileOperation(Func<IntPtr, int> operation, bool isMove)
+    {
+        IntPtr owner = Handle;
+        var thread = new Thread(delegate ()
+        {
+            int result = operation(owner);
+
+            try
+            {
+                BeginInvoke(new Action(delegate { OnFileOperationDone(result, isMove); }));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    // Explorer empties the clipboard after a cut is pasted, so the moved files are not pasted twice
+    void OnFileOperationDone(int result, bool isMove)
+    {
+        if (result != 0)
+        {
+            Post("error", new Dictionary<string, object> { { "message", "Операция не выполнена, код 0x" + result.ToString("x") } });
+            return;
+        }
+
+        if (isMove)
+        {
+            try
+            {
+                Clipboard.Clear();
+            }
+            catch (ExternalException)
+            {
+            }
+        }
+    }
+
+    void PostClipboard()
+    {
+        FileOperations.ClipboardFiles files = FileOperations.ReadClipboard();
+        var state = new Dictionary<string, object>();
+        state["hasFiles"] = files.Paths.Count > 0;
+        state["cutPaths"] = files.IsCut ? files.Paths : new List<string>();
+        Post("clipboard", state);
     }
 
     // Listing a big or slow folder must not freeze the window, so it runs on the thread pool
@@ -390,4 +503,6 @@ static class NativeMethods
     [DllImport("user32.dll")] public static extern IntPtr SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
 }

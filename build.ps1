@@ -32,7 +32,7 @@ try {
     & $csc /nologo /target:winexe /platform:x64 /optimize+ "/out:$bin\FileBrowser.exe" "/win32icon:$root\file-browser\FileBrowser.ico" `
         "/r:$lib\Microsoft.Web.WebView2.Core.dll" "/r:$lib\Microsoft.Web.WebView2.WinForms.dll" `
         /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
-        "$root\file-browser\FileBrowser.cs" "$root\file-browser\ShellItems.cs" "$root\shared\ShellIcons.cs"
+        "$root\file-browser\FileBrowser.cs" "$root\file-browser\ShellItems.cs" "$root\file-browser\FileOperations.cs" "$root\shared\ShellIcons.cs"
     if ($LASTEXITCODE -ne 0) {
         throw 'FileBrowser build failed'
     }

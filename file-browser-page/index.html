@@ -342,7 +342,9 @@
       box-shadow: inset 0 0 0 1px var( --accent );
     }
 
-    .item_isHidden .item__icon {
+    .item_isHidden .item__icon,
+    .item_isCut .item__icon,
+    .item_isCut .item__name {
       opacity: .5;
     }
 
@@ -433,11 +435,17 @@
     }
 
     .menu__item {
-      display: block;
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
       width: 100%;
       padding: 6px 12px;
       text-align: left;
       border-radius: var( --radius );
+    }
+
+    .menu__shortcut {
+      color: var( --text-muted );
     }
 
     .menu__item:hover {
@@ -493,9 +501,13 @@
   </footer>
 
   <div class="menu">
-    <button class="menu__item" type="button" data-action="refresh">Обновить</button>
-    <button class="menu__item" type="button" data-action="chooseBackground">Выбрать фон…</button>
-    <button class="menu__item" type="button" data-action="removeBackground">Убрать фон</button>
+    <button class="menu__item" type="button" data-action="copy" data-scope="item">Копировать<span class="menu__shortcut">Ctrl+C</span></button>
+    <button class="menu__item" type="button" data-action="cut" data-scope="item">Вырезать<span class="menu__shortcut">Ctrl+X</span></button>
+    <button class="menu__item" type="button" data-action="delete" data-scope="item">Удалить<span class="menu__shortcut">Del</span></button>
+    <button class="menu__item" type="button" data-action="paste" data-scope="background">Вставить<span class="menu__shortcut">Ctrl+V</span></button>
+    <button class="menu__item" type="button" data-action="refresh" data-scope="background">Обновить<span class="menu__shortcut">F5</span></button>
+    <button class="menu__item" type="button" data-action="chooseBackground" data-scope="background">Выбрать фон…</button>
+    <button class="menu__item" type="button" data-action="removeBackground" data-scope="background">Убрать фон</button>
   </div>
 
   <script>
@@ -524,6 +536,8 @@
     const selectionEl = document.querySelector( '.status__selection' );
     const errorEl = document.querySelector( '.status__error' );
     const menuEl = document.querySelector( '.menu' );
+    const menuItemEls = menuEl.querySelectorAll( '.menu__item' );
+    const pasteEl = menuEl.querySelector( '[data-action="paste"]' );
     const removeBackgroundEl = menuEl.querySelector( '[data-action="removeBackground"]' );
 
     const collator = new Intl.Collator( 'ru', { numeric: true, sensitivity: 'base' });
@@ -546,6 +560,7 @@
     let sort = readStorage( SORT_KEY ) ?? { key: 'name', direction: 1 };
     let isIconFlushScheduled = false;
     let errorTimer = null;
+    let clipboard = { hasFiles: false, cutPaths: new Set() };
 
     const itemObserver = new IntersectionObserver( onItemsVisible, { root: itemsEl, rootMargin: '200px' });
 
@@ -1049,6 +1064,7 @@
         const item = items[ Number( itemEl.dataset.index ) ];
         itemEl.classList.toggle( 'item_isSelected', selected.has( item.path ));
         itemEl.classList.toggle( 'item_isFocused', item.path === focusPath );
+        itemEl.classList.toggle( 'item_isCut', clipboard.cutPaths.has( item.path.toLowerCase()));
       });
       renderStatus();
     }
@@ -1083,6 +1099,21 @@
 
     function openItem( item ) {
       item.isFolder ? navigate( item.path ) : post({ action: 'open', path: item.path });
+    }
+
+    function getSelectedPaths() {
+      return items.filter(( item ) => selected.has( item.path )).map(( item ) => item.path );
+    }
+
+    // Copy, cut and delete go to Windows itself, the folder watcher then refreshes the list
+    function sendSelection( action ) {
+      const paths = getSelectedPaths();
+
+      paths.length && post({ action, paths });
+    }
+
+    function paste() {
+      clipboard.hasFiles && currentPath && post({ action: 'paste', path: currentPath });
     }
 
     function openSelection() {
@@ -1155,6 +1186,18 @@
       } else if ( event.key === 'Enter' ) {
         openSelection();
 
+      } else if ( event.ctrlKey && event.code === 'KeyC' ) {
+        sendSelection( 'copy' );
+
+      } else if ( event.ctrlKey && event.code === 'KeyX' ) {
+        sendSelection( 'cut' );
+
+      } else if ( event.ctrlKey && event.code === 'KeyV' ) {
+        paste();
+
+      } else if ( event.key === 'Delete' ) {
+        sendSelection( 'delete' );
+
       } else if ( event.ctrlKey && event.code === 'KeyA' ) {
         event.preventDefault();
         items.forEach(( item ) => selected.add( item.path ));
@@ -1171,19 +1214,30 @@
       }
     }
 
-    // Background menu on empty space; item menus come with the second stage
+    // A right click on a file acts on the selection, picking the file first if it was not selected, like in Explorer
     function onContextMenu( event ) {
       event.preventDefault();
+      const itemEl = event.target.closest( '.item' );
 
-      if ( !event.target.closest( '.files' ) || event.target.closest( '.item' )) {
+      if ( !event.target.closest( '.files' )) {
         closeMenu();
         return;
       }
 
-      removeBackgroundEl.hidden = !readStorage( BACKGROUND_KEY );
+      if ( itemEl && !selected.has( items[ Number( itemEl.dataset.index ) ].path )) {
+        selectIndex( Number( itemEl.dataset.index ));
+      }
+
+      openMenu( itemEl ? 'item' : 'background', event.clientX, event.clientY );
+    }
+
+    function openMenu( scope, x, y ) {
+      menuItemEls.forEach(( menuItemEl ) => { menuItemEl.hidden = menuItemEl.dataset.scope !== scope; });
+      pasteEl.hidden = scope !== 'background' || !clipboard.hasFiles;
+      removeBackgroundEl.hidden = scope !== 'background' || !readStorage( BACKGROUND_KEY );
       menuEl.classList.add( 'menu_isOpen' );
-      menuEl.style.left = `${ Math.min( event.clientX, window.innerWidth - menuEl.offsetWidth ) }px`;
-      menuEl.style.top = `${ Math.min( event.clientY, window.innerHeight - menuEl.offsetHeight ) }px`;
+      menuEl.style.left = `${ Math.min( x, window.innerWidth - menuEl.offsetWidth ) }px`;
+      menuEl.style.top = `${ Math.min( y, window.innerHeight - menuEl.offsetHeight ) }px`;
     }
 
     function closeMenu() {
@@ -1194,7 +1248,13 @@
       const action = event.target.closest( '.menu__item' )?.dataset.action;
       closeMenu();
 
-      if ( action === 'refresh' ) {
+      if ( action === 'copy' || action === 'cut' || action === 'delete' ) {
+        sendSelection( action );
+
+      } else if ( action === 'paste' ) {
+        paste();
+
+      } else if ( action === 'refresh' ) {
         refresh();
 
       } else if ( action === 'chooseBackground' ) {
@@ -1236,6 +1296,10 @@
 
       } else if ( data.event === 'background' ) {
         setBackground( data.url );
+
+      } else if ( data.event === 'clipboard' ) {
+        clipboard = { hasFiles: data.hasFiles, cutPaths: new Set( data.cutPaths.map(( path ) => path.toLowerCase())) };
+        renderSelection();
 
       } else if ( data.event === 'error' ) {
         showError( data.message );
