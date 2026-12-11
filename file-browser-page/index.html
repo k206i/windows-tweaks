@@ -1,0 +1,1266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Файлы</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #202020;
+      --background-image: none;
+      --overlay: rgba( 0, 0, 0, .6 );
+      --panel: rgba( 0, 0, 0, .3 );
+      --text: #f2f2f2;
+      --text-muted: rgba( 242, 242, 242, .6 );
+      --error: #ff8a80;
+      --accent: #ffd866;
+      --border: rgba( 255, 255, 255, .08 );
+      --item-hover: rgba( 255, 255, 255, .06 );
+      --item-selected: rgba( 255, 255, 255, .14 );
+      --menu-background: #2b2b2b;
+      --menu-shadow: 0 8px 24px rgba( 0, 0, 0, .5 );
+      --radius: 4px;
+      --transition: .15s ease;
+      --sidebar-width: 240px;
+      --tile-width: 112px;
+      --tile-icon: 72px;
+      --row-height: 28px;
+      --small-icon: 16px;
+      --list-columns: minmax( 200px, 1fr ) 150px 190px 100px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+      font-size: 13px;
+      color: var( --text );
+      user-select: none;
+      background: var( --background );
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      background: transparent;
+    }
+
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* The picture sits under every panel, the overlay keeps text readable on any image */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: var( --background ) var( --background-image ) center / cover no-repeat;
+    }
+
+    .backdrop_hasImage::after {
+      position: absolute;
+      inset: 0;
+      background: var( --overlay );
+      content: '';
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px;
+      border-bottom: 1px solid var( --border );
+      background: var( --panel );
+    }
+
+    .toolbar__button {
+      display: grid;
+      flex-shrink: 0;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: var( --radius );
+      transition: background var( --transition );
+    }
+
+    .toolbar__button:hover:not( :disabled ),
+    .toolbar__button_isActive {
+      background: var( --item-hover );
+    }
+
+    .toolbar__button:disabled {
+      opacity: .35;
+    }
+
+    .toolbar__button_isActive {
+      color: var( --accent );
+    }
+
+    .toolbar__button svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .path {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      height: 32px;
+      margin: 0 8px;
+      padding: 0 4px;
+      overflow: hidden;
+      border: 1px solid var( --border );
+      border-radius: var( --radius );
+      background: var( --panel );
+    }
+
+    .path__crumb {
+      flex-shrink: 0;
+      max-width: 240px;
+      height: 24px;
+      padding: 0 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-radius: var( --radius );
+      transition: background var( --transition );
+    }
+
+    .path__crumb:hover {
+      background: var( --item-hover );
+    }
+
+    .path__separator {
+      flex-shrink: 0;
+      width: 12px;
+      height: 12px;
+      color: var( --text-muted );
+    }
+
+    .path__input {
+      width: 100%;
+      height: 100%;
+      padding: 0 6px;
+      font: inherit;
+      color: var( --text );
+      border: 0;
+      outline: none;
+      background: transparent;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: var( --sidebar-width ) 1fr;
+      min-height: 0;
+    }
+
+    .tree {
+      padding: 8px 4px;
+      overflow: auto;
+      border-right: 1px solid var( --border );
+      background: var( --panel );
+    }
+
+    .tree__section {
+      padding: 12px 8px 4px;
+      font-size: 12px;
+      color: var( --text-muted );
+    }
+
+    .node {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      height: var( --row-height );
+      padding-right: 8px;
+      padding-left: calc( 4px + var( --depth ) * 16px );
+      text-align: left;
+      border-radius: var( --radius );
+      transition: background var( --transition );
+    }
+
+    .node:hover {
+      background: var( --item-hover );
+    }
+
+    .node_isCurrent {
+      background: var( --item-selected );
+    }
+
+    .node__toggle {
+      display: grid;
+      flex-shrink: 0;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      color: var( --text-muted );
+    }
+
+    .node__toggle svg {
+      width: 12px;
+      height: 12px;
+      transition: transform var( --transition );
+    }
+
+    .node_isExpanded .node__toggle svg {
+      transform: rotate( 90deg );
+    }
+
+    .node_isEmpty .node__toggle {
+      visibility: hidden;
+    }
+
+    .node__name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .icon {
+      flex-shrink: 0;
+      width: var( --small-icon );
+      height: var( --small-icon );
+      object-fit: contain;
+    }
+
+    .icon:not( [src] ) {
+      visibility: hidden;
+    }
+
+    .files {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* The same reserved scrollbar gutter as the list keeps the columns lined up with the rows */
+    .files__header {
+      display: grid;
+      grid-template-columns: var( --list-columns );
+      padding: 0 12px;
+      overflow: hidden;
+      scrollbar-gutter: stable;
+      border-bottom: 1px solid var( --border );
+    }
+
+    .files__header[hidden] {
+      display: none;
+    }
+
+    .files__column {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: var( --row-height );
+      padding: 0 8px;
+      color: var( --text-muted );
+      text-align: left;
+      transition: background var( --transition );
+    }
+
+    .files__column:hover {
+      background: var( --item-hover );
+    }
+
+    .files__column_isSorted {
+      color: var( --text );
+    }
+
+    .files__column_isNumeric {
+      justify-content: flex-end;
+    }
+
+    .files__column_isSorted::after {
+      font-size: 10px;
+      content: '▲';
+    }
+
+    .files__column_isDescending::after {
+      content: '▼';
+    }
+
+    .files__items {
+      flex: 1;
+      min-height: 0;
+      padding: 8px 12px;
+      overflow: auto;
+      scrollbar-gutter: stable;
+      outline: none;
+    }
+
+    .files__items_isIcons {
+      display: grid;
+      grid-template-columns: repeat( auto-fill, var( --tile-width ));
+      align-content: start;
+      gap: 4px;
+    }
+
+    .files__message {
+      padding: 24px;
+      color: var( --text-muted );
+      text-align: center;
+    }
+
+    .files__message[hidden] {
+      display: none;
+    }
+
+    .item {
+      border-radius: var( --radius );
+      transition: background var( --transition );
+    }
+
+    .item:hover {
+      background: var( --item-hover );
+    }
+
+    .item_isSelected,
+    .item_isSelected:hover {
+      background: var( --item-selected );
+    }
+
+    .item_isFocused {
+      box-shadow: inset 0 0 0 1px var( --accent );
+    }
+
+    .item_isHidden .item__icon {
+      opacity: .5;
+    }
+
+    .files__items_isIcons .item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+
+    .files__items_isIcons .item__icon {
+      width: var( --tile-icon );
+      height: var( --tile-icon );
+    }
+
+    .files__items_isIcons .item__name {
+      display: -webkit-box;
+      width: 100%;
+      overflow: hidden;
+      word-break: break-word;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .files__items_isList .item {
+      display: grid;
+      grid-template-columns: var( --list-columns );
+      align-items: center;
+      height: var( --row-height );
+    }
+
+    .item__cell {
+      overflow: hidden;
+      padding: 0 8px;
+      color: var( --text-muted );
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item__main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding: 0 8px;
+    }
+
+    .files__items_isList .item__name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item__size {
+      text-align: right;
+    }
+
+    .status {
+      display: flex;
+      gap: 16px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var( --text-muted );
+      border-top: 1px solid var( --border );
+      background: var( --panel );
+    }
+
+    .status__error {
+      color: var( --error );
+    }
+
+    .menu {
+      position: fixed;
+      z-index: 1;
+      display: none;
+      min-width: 180px;
+      padding: 4px;
+      border: 1px solid var( --border );
+      border-radius: 8px;
+      background: var( --menu-background );
+      box-shadow: var( --menu-shadow );
+    }
+
+    .menu_isOpen {
+      display: block;
+    }
+
+    .menu__item {
+      display: block;
+      width: 100%;
+      padding: 6px 12px;
+      text-align: left;
+      border-radius: var( --radius );
+    }
+
+    .menu__item:hover {
+      background: var( --item-hover );
+    }
+
+    .menu__item[hidden] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="toolbar">
+    <button class="toolbar__button" type="button" data-action="back" aria-label="Назад" disabled>
+      <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="toolbar__button" type="button" data-action="forward" aria-label="Вперёд" disabled>
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+    <button class="toolbar__button" type="button" data-action="up" aria-label="Вверх" disabled>
+      <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+    </button>
+    <div class="path"></div>
+    <button class="toolbar__button" type="button" data-view="icons" aria-label="Иконки">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+    </button>
+    <button class="toolbar__button" type="button" data-view="list" aria-label="Список">
+      <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
+    </button>
+  </header>
+
+  <div class="main">
+    <nav class="tree" aria-label="Папки"></nav>
+
+    <section class="files">
+      <div class="files__header" hidden>
+        <button class="files__column" type="button" data-sort="name">Имя</button>
+        <button class="files__column" type="button" data-sort="modified">Дата изменения</button>
+        <button class="files__column" type="button" data-sort="type">Тип</button>
+        <button class="files__column files__column_isNumeric" type="button" data-sort="size">Размер</button>
+      </div>
+      <div class="files__items files__items_isIcons" tabindex="0"></div>
+      <div class="files__message" hidden></div>
+    </section>
+  </div>
+
+  <footer class="status">
+    <span class="status__count"></span>
+    <span class="status__selection"></span>
+    <span class="status__error"></span>
+  </footer>
+
+  <div class="menu">
+    <button class="menu__item" type="button" data-action="refresh">Обновить</button>
+    <button class="menu__item" type="button" data-action="chooseBackground">Выбрать фон…</button>
+    <button class="menu__item" type="button" data-action="removeBackground">Убрать фон</button>
+  </div>
+
+  <script>
+    const VIEW_KEY = 'fileBrowserView';
+    const SORT_KEY = 'fileBrowserSort';
+    const BACKGROUND_KEY = 'fileBrowserBackground';
+    const TILE_ICON_SIZE = 72;
+    const SMALL_ICON_SIZE = 16;
+    const ICON_BATCH_SIZE = 40;
+    const ERROR_TIMEOUT = 5000;
+    const CHEVRON = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+
+    const webview = window.chrome?.webview;
+    const backdropEl = document.querySelector( '.backdrop' );
+    const pathEl = document.querySelector( '.path' );
+    const backEl = document.querySelector( '[data-action="back"]' );
+    const forwardEl = document.querySelector( '[data-action="forward"]' );
+    const upEl = document.querySelector( '[data-action="up"]' );
+    const viewEls = document.querySelectorAll( '[data-view]' );
+    const treeEl = document.querySelector( '.tree' );
+    const headerEl = document.querySelector( '.files__header' );
+    const columnEls = document.querySelectorAll( '[data-sort]' );
+    const itemsEl = document.querySelector( '.files__items' );
+    const messageEl = document.querySelector( '.files__message' );
+    const countEl = document.querySelector( '.status__count' );
+    const selectionEl = document.querySelector( '.status__selection' );
+    const errorEl = document.querySelector( '.status__error' );
+    const menuEl = document.querySelector( '.menu' );
+    const removeBackgroundEl = menuEl.querySelector( '[data-action="removeBackground"]' );
+
+    const collator = new Intl.Collator( 'ru', { numeric: true, sensitivity: 'base' });
+    const iconCache = new Map();
+    const iconWaiters = new Map();
+    const pendingIcons = new Map();
+    const treeNodes = new Map();
+    const selected = new Set();
+
+    let roots = { favorites: [], drives: [] };
+    let currentPath = null;
+    let pending = null;
+    let items = [];
+    let itemIndexes = new Map();
+    let focusPath = null;
+    let anchorPath = null;
+    let history = [];
+    let historyIndex = -1;
+    let view = readStorage( VIEW_KEY ) ?? 'icons';
+    let sort = readStorage( SORT_KEY ) ?? { key: 'name', direction: 1 };
+    let isIconFlushScheduled = false;
+    let errorTimer = null;
+
+    const itemObserver = new IntersectionObserver( onItemsVisible, { root: itemsEl, rootMargin: '200px' });
+
+    function readStorage( key ) {
+      try {
+        return JSON.parse( localStorage.getItem( key ));
+
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function writeStorage( key, value ) {
+      try {
+        if ( value === null ) {
+          localStorage.removeItem( key );
+
+        } else {
+          localStorage.setItem( key, JSON.stringify( value ));
+        }
+
+      } catch (err) {
+        console.warn( `${ key } was not saved`, err );
+      }
+    }
+
+    function post( message ) {
+      webview?.postMessage( message );
+    }
+
+    function isSamePath( a, b ) {
+      return Boolean( a && b ) && a.toLowerCase() === b.toLowerCase();
+    }
+
+    function normalizePath( value ) {
+      let path = value.trim().replace( /\//g, '\\' );
+
+      if ( /^[a-z]:$/i.test( path )) {
+        path += '\\';
+      }
+
+      return path.length > 3 ? path.replace( /\\+$/, '' ) : path;
+    }
+
+    function getParent( path ) {
+      if ( !path || /^[a-z]:\\$/i.test( path )) {
+        return null;
+      }
+
+      const index = path.lastIndexOf( '\\' );
+
+      if ( index < 0 ) {
+        return null;
+      }
+
+      const parent = path.slice( 0, index );
+
+      return /^[a-z]:$/i.test( parent ) ? `${ parent }\\` : parent;
+    }
+
+    function getName( path ) {
+      return /^[a-z]:\\$/i.test( path ) ? path.slice( 0, 2 ) : path.slice( path.lastIndexOf( '\\' ) + 1 );
+    }
+
+    // Icons and thumbnails: requested only for what scrolls into view, cached by size and key
+    function requestIcon( imageEl, size, key, path, isThumbnail ) {
+      const pixels = Math.round( size * window.devicePixelRatio );
+      const cacheKey = `${ pixels }|${ key }`;
+
+      if ( iconCache.has( cacheKey )) {
+        setIcon( imageEl, iconCache.get( cacheKey ));
+        return;
+      }
+
+      if ( !iconWaiters.has( cacheKey )) {
+        iconWaiters.set( cacheKey, new Set());
+      }
+
+      iconWaiters.get( cacheKey ).add( imageEl );
+
+      if ( !pendingIcons.has( cacheKey )) {
+        pendingIcons.set( cacheKey, { pixels, key, path, isThumbnail });
+        scheduleIconFlush();
+      }
+    }
+
+    function setIcon( imageEl, url ) {
+      url && ( imageEl.src = url );
+    }
+
+    function scheduleIconFlush() {
+      if ( isIconFlushScheduled ) {
+        return;
+      }
+
+      isIconFlushScheduled = true;
+      requestAnimationFrame( flushIcons );
+    }
+
+    function flushIcons() {
+      isIconFlushScheduled = false;
+      const bySize = new Map();
+
+      pendingIcons.forEach(( request ) => {
+        if ( !bySize.has( request.pixels )) {
+          bySize.set( request.pixels, []);
+        }
+
+        bySize.get( request.pixels ).push({ key: request.key, path: request.path, isThumbnail: request.isThumbnail });
+      });
+      pendingIcons.clear();
+
+      bySize.forEach(( requests, pixels ) => {
+        for ( let start = 0; start < requests.length; start += ICON_BATCH_SIZE ) {
+          post({ action: 'icons', size: pixels, items: requests.slice( start, start + ICON_BATCH_SIZE ) });
+        }
+      });
+    }
+
+    function onIcons( data ) {
+      Object.entries( data.icons ).forEach(([ key, url ]) => {
+        const cacheKey = `${ data.size }|${ key }`;
+        iconCache.set( cacheKey, url );
+        iconWaiters.get( cacheKey )?.forEach(( imageEl ) => setIcon( imageEl, url ));
+        iconWaiters.delete( cacheKey );
+      });
+    }
+
+    function createIcon() {
+      const imageEl = document.createElement( 'img' );
+      imageEl.className = 'icon';
+      imageEl.alt = '';
+      imageEl.draggable = false;
+
+      return imageEl;
+    }
+
+    // Navigation: a listing is applied only if it answers the latest request
+    function navigate( path, mode = 'push', historyTarget = null ) {
+      pending = { path, mode, historyTarget };
+      post({ action: 'list', path });
+    }
+
+    function refresh() {
+      currentPath && navigate( currentPath, 'refresh' );
+    }
+
+    function goBack() {
+      historyIndex > 0 && navigate( history[ historyIndex - 1 ], 'history', historyIndex - 1 );
+    }
+
+    function goForward() {
+      historyIndex < history.length - 1 && navigate( history[ historyIndex + 1 ], 'history', historyIndex + 1 );
+    }
+
+    function goUp() {
+      const parent = getParent( currentPath );
+
+      parent && navigate( parent );
+    }
+
+    function onList( data ) {
+      if ( !pending || !isSamePath( data.path, pending.path )) {
+        return;
+      }
+
+      const request = pending;
+      pending = null;
+
+      if ( data.error ) {
+        currentPath ? showError( data.error ) : showMessage( data.error );
+        renderPath();
+        return;
+      }
+
+      const isNewFolder = !isSamePath( data.path, currentPath );
+
+      if ( request.mode === 'history' ) {
+        historyIndex = request.historyTarget;
+
+      } else if ( isNewFolder ) {
+        history = [ ...history.slice( 0, historyIndex + 1 ), data.path ];
+        historyIndex = history.length - 1;
+      }
+
+      currentPath = data.path;
+      items = sortItems( data.items );
+
+      if ( isNewFolder ) {
+        selected.clear();
+        focusPath = null;
+        anchorPath = null;
+        itemsEl.scrollTop = 0;
+
+      } else {
+        const paths = new Set( items.map(( item ) => item.path ));
+        [ ...selected ].forEach(( path ) => !paths.has( path ) && selected.delete( path ));
+      }
+
+      renderPath();
+      renderItems();
+      renderTree();
+      renderNavigation();
+    }
+
+    function sortItems( list ) {
+      return [ ...list ].sort( compareItems );
+    }
+
+    // Folders always lead, like in Explorer; ties fall back to the name
+    function compareItems( a, b ) {
+      if ( a.isFolder !== b.isFolder ) {
+        return a.isFolder ? -1 : 1;
+      }
+
+      let result = 0;
+
+      if ( sort.key === 'modified' ) {
+        result = a.modified - b.modified;
+
+      } else if ( sort.key === 'type' ) {
+        result = collator.compare( a.type, b.type );
+
+      } else if ( sort.key === 'size' ) {
+        result = ( a.size ?? 0 ) - ( b.size ?? 0 );
+      }
+
+      return ( result || collator.compare( a.name, b.name )) * sort.direction;
+    }
+
+    function renderNavigation() {
+      backEl.disabled = historyIndex <= 0;
+      forwardEl.disabled = historyIndex >= history.length - 1;
+      upEl.disabled = !getParent( currentPath );
+    }
+
+    function renderPath() {
+      const crumbs = [];
+
+      for ( let path = currentPath; path; path = getParent( path )) {
+        crumbs.unshift( path );
+      }
+
+      pathEl.replaceChildren( ...crumbs.flatMap(( path, index ) => {
+        const crumbEl = document.createElement( 'button' );
+        crumbEl.className = 'path__crumb';
+        crumbEl.type = 'button';
+        crumbEl.textContent = getName( path );
+        crumbEl.addEventListener( 'click', () => navigate( path ));
+
+        if ( index === crumbs.length - 1 ) {
+          return [ crumbEl ];
+        }
+
+        const separatorEl = document.createElement( 'span' );
+        separatorEl.className = 'path__separator';
+        separatorEl.innerHTML = CHEVRON;
+
+        return [ crumbEl, separatorEl ];
+      }));
+    }
+
+    function editPath() {
+      const inputEl = document.createElement( 'input' );
+      inputEl.className = 'path__input';
+      inputEl.value = currentPath ?? '';
+      inputEl.spellcheck = false;
+
+      inputEl.addEventListener( 'keydown', ( event ) => {
+        event.stopPropagation();
+
+        if ( event.key === 'Enter' ) {
+          inputEl.blur();
+          navigate( normalizePath( inputEl.value ));
+        }
+
+        event.key === 'Escape' && inputEl.blur();
+      });
+      inputEl.addEventListener( 'blur', renderPath );
+
+      pathEl.replaceChildren( inputEl );
+      inputEl.focus();
+      inputEl.select();
+    }
+
+    function onPathClick( event ) {
+      event.target === pathEl && editPath();
+    }
+
+    // Tree: favorites and drives, folders load their children when expanded
+    function createNode( folder, depth ) {
+      return { name: folder.name, path: folder.path, depth, children: null, isExpanded: false, isEmpty: false };
+    }
+
+    function onInit( data ) {
+      data.accent && document.documentElement.style.setProperty( '--accent', data.accent );
+      roots = {
+        favorites: data.roots.favorites.map(( folder ) => createNode( folder, 0 )),
+        drives: data.roots.drives.map(( folder ) => createNode( folder, 0 )),
+      };
+      [ ...roots.favorites, ...roots.drives ].forEach(( node ) => node.isRoot = true );
+      renderTree();
+      navigate( data.startPath );
+    }
+
+    function toggleNode( node ) {
+      node.isExpanded = !node.isExpanded;
+
+      if ( node.isExpanded && !node.children ) {
+        treeNodes.set( node.path.toLowerCase(), node );
+        post({ action: 'folders', path: node.path });
+      }
+
+      renderTree();
+    }
+
+    function onFolders( data ) {
+      const node = treeNodes.get( data.path.toLowerCase());
+
+      if ( !node ) {
+        return;
+      }
+
+      const folders = data.error ? [] : data.folders.sort(( a, b ) => collator.compare( a.name, b.name ));
+      node.children = folders.map(( folder ) => createNode( folder, node.depth + 1 ));
+      node.isEmpty = node.children.length === 0;
+      renderTree();
+    }
+
+    function createNodeElement( node ) {
+      const nodeEl = document.createElement( 'button' );
+      const toggleEl = document.createElement( 'span' );
+      const iconEl = createIcon();
+      const nameEl = document.createElement( 'span' );
+
+      nodeEl.className = 'node';
+      nodeEl.type = 'button';
+      nodeEl.style.setProperty( '--depth', node.depth );
+      node.isExpanded && nodeEl.classList.add( 'node_isExpanded' );
+      node.isEmpty && nodeEl.classList.add( 'node_isEmpty' );
+      isSamePath( node.path, currentPath ) && nodeEl.classList.add( 'node_isCurrent' );
+      toggleEl.className = 'node__toggle';
+      toggleEl.innerHTML = CHEVRON;
+      nameEl.className = 'node__name';
+      nameEl.textContent = node.name;
+      requestIcon( iconEl, SMALL_ICON_SIZE, node.isRoot ? node.path : 'folder', node.path, false );
+
+      toggleEl.addEventListener( 'click', ( event ) => {
+        event.stopPropagation();
+        toggleNode( node );
+      });
+      nodeEl.addEventListener( 'click', () => navigate( node.path ));
+      nodeEl.append( toggleEl, iconEl, nameEl );
+
+      return nodeEl;
+    }
+
+    function appendNodes( elements, nodes ) {
+      nodes.forEach(( node ) => {
+        elements.push( createNodeElement( node ));
+        node.isExpanded && node.children && appendNodes( elements, node.children );
+      });
+    }
+
+    function createSection( title ) {
+      const sectionEl = document.createElement( 'div' );
+      sectionEl.className = 'tree__section';
+      sectionEl.textContent = title;
+
+      return sectionEl;
+    }
+
+    function renderTree() {
+      const elements = [ createSection( 'Избранное' ) ];
+      appendNodes( elements, roots.favorites );
+      elements.push( createSection( 'Диски' ));
+      appendNodes( elements, roots.drives );
+      treeEl.replaceChildren( ...elements );
+    }
+
+    // Files
+    function formatDate( milliseconds ) {
+      return new Date( milliseconds ).toLocaleString( 'ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace( ',', '' );
+    }
+
+    function formatSize( size ) {
+      return size === null ? '' : `${ Math.ceil( size / 1024 ).toLocaleString( 'ru-RU' ) } КБ`;
+    }
+
+    function createCell( className, text ) {
+      const cellEl = document.createElement( 'span' );
+      cellEl.className = `item__cell ${ className }`;
+      cellEl.textContent = text;
+
+      return cellEl;
+    }
+
+    function createItemElement( item, index ) {
+      const itemEl = document.createElement( 'div' );
+      const mainEl = document.createElement( 'span' );
+      const iconEl = createIcon();
+      const nameEl = document.createElement( 'span' );
+
+      itemEl.className = 'item';
+      itemEl.dataset.index = index;
+      item.isHidden && itemEl.classList.add( 'item_isHidden' );
+      iconEl.classList.add( 'item__icon' );
+      nameEl.className = 'item__name';
+      nameEl.textContent = item.name;
+      mainEl.className = 'item__main';
+      mainEl.append( iconEl, nameEl );
+
+      if ( view === 'list' ) {
+        itemEl.append( mainEl, createCell( 'item__date', formatDate( item.modified )), createCell( 'item__type', item.type ), createCell( 'item__size', formatSize( item.size )));
+
+      } else {
+        itemEl.append( iconEl, nameEl );
+      }
+
+      itemObserver.observe( itemEl );
+
+      return itemEl;
+    }
+
+    function onItemsVisible( entries ) {
+      entries.forEach(( entry ) => {
+        if ( !entry.isIntersecting ) {
+          return;
+        }
+
+        itemObserver.unobserve( entry.target );
+        const item = items[ Number( entry.target.dataset.index ) ];
+        const iconEl = entry.target.querySelector( '.item__icon' );
+        const isThumbnail = view === 'icons' && item.hasThumbnail;
+        const key = isThumbnail ? `thumb:${ item.path }|${ item.modified }` : item.iconKey;
+
+        requestIcon( iconEl, view === 'icons' ? TILE_ICON_SIZE : SMALL_ICON_SIZE, key, item.path, isThumbnail );
+      });
+    }
+
+    function renderItems() {
+      itemObserver.disconnect();
+      itemIndexes = new Map( items.map(( item, index ) => [ item.path, index ]));
+      itemsEl.className = `files__items files__items_is${ view === 'icons' ? 'Icons' : 'List' }`;
+      headerEl.hidden = view !== 'list';
+      itemsEl.replaceChildren( ...items.map( createItemElement ));
+      messageEl.hidden = items.length > 0;
+      messageEl.textContent = 'Папка пуста';
+      renderSelection();
+      renderSort();
+      renderViewButtons();
+    }
+
+    function showMessage( text ) {
+      items = [];
+      itemsEl.replaceChildren();
+      messageEl.hidden = false;
+      messageEl.textContent = text;
+      renderStatus();
+    }
+
+    function showError( text ) {
+      clearTimeout( errorTimer );
+      errorEl.textContent = text;
+      errorTimer = setTimeout(() => { errorEl.textContent = ''; }, ERROR_TIMEOUT );
+    }
+
+    function renderStatus() {
+      countEl.textContent = `Элементов: ${ items.length }`;
+      selectionEl.textContent = selected.size ? `Выбрано: ${ selected.size }` : '';
+    }
+
+    function renderSort() {
+      columnEls.forEach(( columnEl ) => {
+        const isSorted = columnEl.dataset.sort === sort.key;
+        columnEl.classList.toggle( 'files__column_isSorted', isSorted );
+        columnEl.classList.toggle( 'files__column_isDescending', isSorted && sort.direction < 0 );
+      });
+    }
+
+    function renderViewButtons() {
+      viewEls.forEach(( viewEl ) => viewEl.classList.toggle( 'toolbar__button_isActive', viewEl.dataset.view === view ));
+    }
+
+    function setView( nextView ) {
+      view = nextView;
+      writeStorage( VIEW_KEY, view );
+      renderItems();
+    }
+
+    function setSort( key ) {
+      sort = { key, direction: sort.key === key ? -sort.direction : 1 };
+      writeStorage( SORT_KEY, sort );
+      items = sortItems( items );
+      renderItems();
+    }
+
+    // Selection keeps paths, so it survives a refresh of the same folder
+    function renderSelection() {
+      [ ...itemsEl.children ].forEach(( itemEl ) => {
+        const item = items[ Number( itemEl.dataset.index ) ];
+        itemEl.classList.toggle( 'item_isSelected', selected.has( item.path ));
+        itemEl.classList.toggle( 'item_isFocused', item.path === focusPath );
+      });
+      renderStatus();
+    }
+
+    function selectIndex( index, { isRange = false, isToggle = false } = {}) {
+      const item = items[ index ];
+
+      if ( !item ) {
+        return;
+      }
+
+      if ( isRange && anchorPath !== null ) {
+        const anchorIndex = itemIndexes.get( anchorPath ) ?? index;
+        const [ from, to ] = anchorIndex < index ? [ anchorIndex, index ] : [ index, anchorIndex ];
+        !isToggle && selected.clear();
+        items.slice( from, to + 1 ).forEach(( rangeItem ) => selected.add( rangeItem.path ));
+
+      } else if ( isToggle ) {
+        selected.has( item.path ) ? selected.delete( item.path ) : selected.add( item.path );
+        anchorPath = item.path;
+
+      } else {
+        selected.clear();
+        selected.add( item.path );
+        anchorPath = item.path;
+      }
+
+      focusPath = item.path;
+      renderSelection();
+      itemsEl.children[ index ]?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function openItem( item ) {
+      item.isFolder ? navigate( item.path ) : post({ action: 'open', path: item.path });
+    }
+
+    function openSelection() {
+      const chosen = items.filter(( item ) => selected.has( item.path ));
+
+      if ( chosen.length === 1 ) {
+        openItem( chosen[ 0 ] );
+        return;
+      }
+
+      chosen.filter(( item ) => !item.isFolder ).forEach( openItem );
+    }
+
+    function getColumnCount() {
+      return view === 'icons' ? getComputedStyle( itemsEl ).gridTemplateColumns.split( ' ' ).length : 1;
+    }
+
+    function onItemsClick( event ) {
+      closeMenu();
+      const itemEl = event.target.closest( '.item' );
+
+      if ( !itemEl ) {
+        selected.clear();
+        renderSelection();
+        return;
+      }
+
+      selectIndex( Number( itemEl.dataset.index ), { isRange: event.shiftKey, isToggle: event.ctrlKey });
+    }
+
+    function onItemsDoubleClick( event ) {
+      const itemEl = event.target.closest( '.item' );
+
+      itemEl && openItem( items[ Number( itemEl.dataset.index ) ] );
+    }
+
+    // Arrows move the focus like in Explorer: by one tile sideways, by a row up and down
+    function moveFocus( key, event ) {
+      const columns = getColumnCount();
+      const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns, Home: -Infinity, End: Infinity };
+      const step = view === 'list' && ( key === 'ArrowLeft' || key === 'ArrowRight' ) ? 0 : steps[ key ];
+      const current = itemIndexes.get( focusPath ) ?? -1;
+      const next = Math.min( Math.max( current < 0 ? 0 : current + step, 0 ), items.length - 1 );
+
+      if ( step === 0 || items.length === 0 ) {
+        return;
+      }
+
+      event.preventDefault();
+      selectIndex( next, { isRange: event.shiftKey });
+    }
+
+    function onKeyDown( event ) {
+      if ( event.target.closest( 'input' )) {
+        return;
+      }
+
+      if ( event.altKey && event.key === 'ArrowLeft' ) {
+        goBack();
+
+      } else if ( event.altKey && event.key === 'ArrowRight' ) {
+        goForward();
+
+      } else if (( event.altKey && event.key === 'ArrowUp' ) || event.key === 'Backspace' ) {
+        goUp();
+
+      } else if ( event.key in { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Home: 1, End: 1 }) {
+        moveFocus( event.key, event );
+
+      } else if ( event.key === 'Enter' ) {
+        openSelection();
+
+      } else if ( event.ctrlKey && event.code === 'KeyA' ) {
+        event.preventDefault();
+        items.forEach(( item ) => selected.add( item.path ));
+        renderSelection();
+
+      } else if ( event.key === 'F5' ) {
+        event.preventDefault();
+        refresh();
+
+      } else if ( event.key === 'Escape' ) {
+        closeMenu();
+        selected.clear();
+        renderSelection();
+      }
+    }
+
+    // Background menu on empty space; item menus come with the second stage
+    function onContextMenu( event ) {
+      event.preventDefault();
+
+      if ( !event.target.closest( '.files' ) || event.target.closest( '.item' )) {
+        closeMenu();
+        return;
+      }
+
+      removeBackgroundEl.hidden = !readStorage( BACKGROUND_KEY );
+      menuEl.classList.add( 'menu_isOpen' );
+      menuEl.style.left = `${ Math.min( event.clientX, window.innerWidth - menuEl.offsetWidth ) }px`;
+      menuEl.style.top = `${ Math.min( event.clientY, window.innerHeight - menuEl.offsetHeight ) }px`;
+    }
+
+    function closeMenu() {
+      menuEl.classList.remove( 'menu_isOpen' );
+    }
+
+    function onMenuClick( event ) {
+      const action = event.target.closest( '.menu__item' )?.dataset.action;
+      closeMenu();
+
+      if ( action === 'refresh' ) {
+        refresh();
+
+      } else if ( action === 'chooseBackground' ) {
+        post({ action: 'chooseBackground' });
+
+      } else if ( action === 'removeBackground' ) {
+        setBackground( null );
+      }
+    }
+
+    function setBackground( url ) {
+      writeStorage( BACKGROUND_KEY, url );
+      applyBackground();
+    }
+
+    function applyBackground() {
+      const url = readStorage( BACKGROUND_KEY );
+      document.documentElement.style.setProperty( '--background-image', url ? `url("${ url }")` : 'none' );
+      backdropEl.classList.toggle( 'backdrop_hasImage', Boolean( url ));
+    }
+
+    function onMessage( event ) {
+      const data = event.data;
+
+      if ( data.event === 'init' ) {
+        onInit( data );
+
+      } else if ( data.event === 'list' ) {
+        onList( data );
+
+      } else if ( data.event === 'folders' ) {
+        onFolders( data );
+
+      } else if ( data.event === 'icons' ) {
+        onIcons( data );
+
+      } else if ( data.event === 'changed' ) {
+        isSamePath( data.path, currentPath ) && !pending && refresh();
+
+      } else if ( data.event === 'background' ) {
+        setBackground( data.url );
+
+      } else if ( data.event === 'error' ) {
+        showError( data.message );
+      }
+    }
+
+    backEl.addEventListener( 'click', goBack );
+    forwardEl.addEventListener( 'click', goForward );
+    upEl.addEventListener( 'click', goUp );
+    pathEl.addEventListener( 'click', onPathClick );
+    viewEls.forEach(( viewEl ) => viewEl.addEventListener( 'click', () => setView( viewEl.dataset.view )));
+    columnEls.forEach(( columnEl ) => columnEl.addEventListener( 'click', () => setSort( columnEl.dataset.sort )));
+    itemsEl.addEventListener( 'click', onItemsClick );
+    itemsEl.addEventListener( 'dblclick', onItemsDoubleClick );
+    menuEl.addEventListener( 'click', onMenuClick );
+    document.addEventListener( 'contextmenu', onContextMenu );
+    document.addEventListener( 'keydown', onKeyDown );
+    document.addEventListener( 'pointerdown', ( event ) => !menuEl.contains( event.target ) && closeMenu());
+    webview?.addEventListener( 'message', onMessage );
+
+    applyBackground();
+    renderViewButtons();
+    itemsEl.focus();
+    post({ action: 'ready' });
+
+  </script>
+</body>
+</html>
