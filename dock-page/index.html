@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Dock</title>
+  <style>
+    :root {
+      --background: rgba( 0, 0, 0, .9 );
+      --accent: #ffd866;
+      --text: #f2f2f2;
+      --item-hover: rgba( 255, 255, 255, .08 );
+      --attention: #ff9a3c;
+      --energy-saver: #6cc04a;
+      --charging: #6cc04a;
+      --bolt: #fff;
+      --bolt-outline: #000;
+      --transition: .3s ease;
+        --button-border-radius: 4px;
+      --bubble-1: rgba( 255, 92, 160, .2 );
+      --bubble-2: rgba( 92, 140, 255, .2 );
+      --bubble-3: rgba( 72, 220, 200, .2 );
+      --bubble-4: rgba( 170, 110, 255, .2 );
+      --bubble-5: rgba( 255, 180, 70, .2 );
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 8px 0;
+      overflow: hidden;
+      font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+      font-size: 11px;
+      color: var( --text );
+      user-select: none;
+      background: var( --background );
+    }
+
+    .windows {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .window {
+      position: relative;
+      display: grid;
+      flex-shrink: 0;
+      place-items: center;
+      width: 100%;
+      height: 40px;
+      padding: 0;
+      font: inherit;
+      font-size: 16px;
+      color: var( --text );
+      border: 0;
+        border-radius: var( --button-border-radius ) 0 0 var( --button-border-radius );
+      background: transparent;
+      transition:
+              background var( --transition ),
+              transform var( --transition );
+    }
+
+    .window:hover {
+      background: var( --item-hover );
+        transform: translateY( -2px );
+    }
+
+    .window img {
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+    }
+
+    .window_isActive::before {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      right: 0;
+      width: 3px;
+      border-radius: 2px;
+      background: var( --accent );
+      content: '';
+    }
+
+    .window_isMinimized img {
+      opacity: .5;
+    }
+
+    .window_isAttention::after {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var( --attention );
+      animation: pulse 1s ease-in-out infinite alternate;
+      content: '';
+    }
+
+    .status {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      padding-top: 8px;
+    }
+
+    .status__item {
+      display: grid;
+      place-items: center;
+      gap: 3px;
+      width: 100%;
+      padding: 5px 0;
+      font: inherit;
+      color: var( --text );
+      border: 0;
+      background: transparent;
+      transition: background var( --transition );
+    }
+
+    .status__item:hover {
+      background: var( --item-hover );
+    }
+
+    .status__item[hidden] {
+      display: none;
+    }
+
+    .status__item svg {
+      width: 18px;
+      height: 18px;
+      overflow: visible;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .status__item .status__battery {
+      width: 19px;
+      height: 11px;
+    }
+
+    .status__level_isCharging {
+      fill: var( --charging );
+    }
+
+    .status__bolt {
+      fill: var( --bolt );
+      stroke: var( --bolt-outline );
+      stroke-width: 1.5;
+      paint-order: stroke;
+    }
+
+    .status__item_isEnergySaver {
+      color: var( --energy-saver );
+    }
+
+    .status__caption {
+      font-size: 10px;
+    }
+
+    .clock {
+      width: 100%;
+      padding: 4px 0;
+      font: inherit;
+      line-height: 1.3;
+      color: var( --text );
+      text-align: center;
+      border: 0;
+      background: transparent;
+      transition: background var( --transition );
+    }
+
+    .clock:hover {
+      background: var( --item-hover );
+    }
+
+    .clock__time {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .clock__date {
+      display: block;
+      font-size: 10px;
+      opacity: .8;
+    }
+
+    /* Behind the dock content: the body background is painted on the canvas below it */
+    .bubbles {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .bubbles_isHidden {
+      display: none;
+    }
+
+    .bubbles__item {
+      position: absolute;
+      top: 100%;
+      left: var( --x );
+      width: var( --size );
+      height: var( --size );
+      border-radius: 50%;
+      background: radial-gradient( circle, var( --color ) 0, transparent 70% );
+      will-change: transform;
+    }
+
+    @keyframes pulse {
+      from {
+        opacity: 1;
+      }
+
+      to {
+        opacity: .35;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bubbles" aria-hidden="true"></div>
+  <nav class="windows" aria-label="Открытые окна"></nav>
+
+  <div class="status">
+    <button class="status__item" type="button" data-action="language"></button>
+    <button class="status__item" type="button" data-action="sound"></button>
+    <button class="status__item" type="button" data-action="network" hidden></button>
+    <button class="status__item" type="button" data-action="battery" hidden></button>
+    <button class="clock" type="button">
+      <span class="clock__time"></span>
+      <span class="clock__date"></span>
+      <span class="clock__date clock__weekday"></span>
+    </button>
+  </div>
+
+  <script>
+    const ICONS = {
+      soundMuted: '<svg viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
+      soundLow: '<svg viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/></svg>',
+      soundHigh: '<svg viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></svg>',
+      wifi: '<svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><path d="M12 19.5h.01"/></svg>',
+      ethernet: '<svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="10" rx="1.5"/><path d="M8 9V6h8v3"/><path d="M8 13v2M12 13v2M16 13v2"/></svg>',
+    };
+    const BUBBLE_COUNT = 14;
+    const BUBBLE_COLOR_COUNT = 5;
+    const BUBBLE_FPS = 30;
+    const SWAY_AMPLITUDE = 10;
+
+    const webview = window.chrome?.webview;
+    const reducedMotionQuery = window.matchMedia( '(prefers-reduced-motion: reduce)' );
+    const bubblesEl = document.querySelector( '.bubbles' );
+    const windowsEl = document.querySelector( '.windows' );
+    const languageEl = document.querySelector( '[data-action="language"]' );
+    const soundEl = document.querySelector( '[data-action="sound"]' );
+    const networkEl = document.querySelector( '[data-action="network"]' );
+    const batteryEl = document.querySelector( '[data-action="battery"]' );
+    const timeEl = document.querySelector( '.clock__time' );
+    const dateEl = document.querySelector( '.clock__date' );
+    const weekdayEl = document.querySelector( '.clock__weekday' );
+    const clockEl = document.querySelector( '.clock' );
+
+    const icons = {};
+    const bubbles = [];
+
+    let windows = [];
+    let bubbleTimer = null;
+    let lastBubbleTick = 0;
+    let isEnergySaver = false;
+    let isAnimationOn = false;
+
+    function getRandom( min, max ) {
+      return min + Math.random() * ( max - min );
+    }
+
+    function randomizeBubble( bubble ) {
+      bubble.size = getRandom( 14, 44 );
+      bubble.el.style.setProperty( '--size', `${ bubble.size }px` );
+      bubble.el.style.setProperty( '--x', `${ getRandom( -bubble.size / 2, bubblesEl.clientWidth - bubble.size / 2 ) }px` );
+      bubble.el.style.setProperty( '--color', `var( --bubble-${ 1 + Math.floor( Math.random() * BUBBLE_COLOR_COUNT ) } )` );
+    }
+
+    function createBubble() {
+      const bubble = {
+        el: document.createElement( 'span' ),
+        duration: getRandom( 14, 32 ),
+        progress: Math.random(),
+        swayDuration: getRandom( 3, 6 ),
+        swayPhase: getRandom( 0, Math.PI * 2 ),
+      };
+      bubble.el.className = 'bubbles__item';
+      randomizeBubble( bubble );
+      bubbles.push( bubble );
+
+      return bubble.el;
+    }
+
+    // 30 frames a second instead of the display rate: the dock window is recomposed on every frame
+    function onBubbleTick() {
+      const now = performance.now();
+      const seconds = Math.min( now - lastBubbleTick, 200 ) / 1000;
+      const travel = bubblesEl.clientHeight;
+      lastBubbleTick = now;
+
+      bubbles.forEach(( bubble ) => {
+        bubble.progress += seconds / bubble.duration;
+        bubble.swayPhase += seconds * Math.PI * 2 / bubble.swayDuration;
+
+        if ( bubble.progress >= 1 ) {
+          bubble.progress -= 1;
+          randomizeBubble( bubble );
+        }
+
+        const x = Math.sin( bubble.swayPhase ) * SWAY_AMPLITUDE;
+        const y = -( travel + bubble.size ) * bubble.progress;
+        bubble.el.style.transform = `translate( ${ x }px, ${ y }px )`;
+      });
+    }
+
+    // Off animation and Energy Saver remove the background, reduced motion in Windows only freezes it
+    function updateBubbles() {
+      const isShown = isAnimationOn && !isEnergySaver;
+      const isRunning = isShown && !reducedMotionQuery.matches;
+      bubblesEl.classList.toggle( 'bubbles_isHidden', !isShown );
+
+      if ( isRunning && !bubbleTimer ) {
+        lastBubbleTick = performance.now();
+        bubbleTimer = setInterval( onBubbleTick, 1000 / BUBBLE_FPS );
+
+      } else if ( !isRunning && bubbleTimer ) {
+        clearInterval( bubbleTimer );
+        bubbleTimer = null;
+      }
+    }
+
+    function createWindowButton( item ) {
+      const buttonEl = document.createElement( 'button' );
+      buttonEl.className = 'window';
+      buttonEl.type = 'button';
+      buttonEl.setAttribute( 'aria-label', item.title );
+      item.isActive && buttonEl.classList.add( 'window_isActive' );
+      item.isMinimized && buttonEl.classList.add( 'window_isMinimized' );
+      item.isAttention && buttonEl.classList.add( 'window_isAttention' );
+
+      if ( icons[ item.icon ]) {
+        const imageEl = document.createElement( 'img' );
+        imageEl.src = icons[ item.icon ];
+        imageEl.alt = '';
+        buttonEl.append( imageEl );
+
+      } else {
+        buttonEl.textContent = item.title[ 0 ] ?? '?';
+      }
+
+      buttonEl.addEventListener( 'click', () => webview?.postMessage({ action: 'activate', id: item.id }));
+
+      return buttonEl;
+    }
+
+    function renderWindows() {
+      windowsEl.replaceChildren( ...windows.map( createWindowButton ));
+    }
+
+    function getSoundIcon( status ) {
+      if ( status.isMuted || status.volume === 0 ) {
+        return ICONS.soundMuted;
+      }
+
+      return status.volume < 50 ? ICONS.soundLow : ICONS.soundHigh;
+    }
+
+    function getBatteryIcon( battery ) {
+      const levelWidth = Math.max( 1, Math.round( 16 * battery.percent / 100 ));
+      const levelClass = battery.isCharging ? 'status__level status__level_isCharging' : 'status__level';
+      const bolt = battery.isCharging ? '<path class="status__bolt" d="M12.7 .9 7.7 7.6h3.2L9.7 13.1l5-6.7h-3.2z"/>' : '';
+
+      return `<svg class="status__battery" viewBox="0 0 24 14"><rect x=".9" y=".9" width="19.6" height="12.2" rx="2.5"/><path d="M23.1 4.5v5"/><rect class="${ levelClass }" x="2.7" y="2.7" width="${ levelWidth }" height="8.6" rx="1" fill="currentColor" stroke="none"/>${ bolt }</svg>`;
+    }
+
+    function renderStatus( status ) {
+      status.accent && document.documentElement.style.setProperty( '--accent', status.accent );
+      isEnergySaver = Boolean( status.battery?.isEnergySaver );
+      updateBubbles();
+
+      languageEl.textContent = status.language;
+
+      soundEl.hidden = status.volume === null;
+      soundEl.innerHTML = getSoundIcon( status );
+      soundEl.title = status.isMuted ? 'Звук выключен' : `Громкость: ${ status.volume }%`;
+
+      networkEl.hidden = !status.network;
+      networkEl.innerHTML = status.network ? ICONS[ status.network ] : '';
+
+      batteryEl.hidden = !status.battery;
+
+      if ( status.battery ) {
+        batteryEl.innerHTML = `${ getBatteryIcon( status.battery ) }<span class="status__caption">${ status.battery.percent }%</span>`;
+        batteryEl.classList.toggle( 'status__item_isEnergySaver', status.battery.isEnergySaver );
+      }
+    }
+
+    function renderClock() {
+      const now = new Date();
+      timeEl.textContent = now.toLocaleTimeString( 'ru-RU', { hour: '2-digit', minute: '2-digit' });
+      dateEl.textContent = now.toLocaleDateString( 'ru-RU', { day: '2-digit', month: '2-digit' });
+      weekdayEl.textContent = now.toLocaleDateString( 'ru-RU', { weekday: 'short' });
+    }
+
+    function onMessage( event ) {
+      if ( event.data.event === 'icons' ) {
+        Object.assign( icons, event.data.icons );
+        renderWindows();
+      }
+
+      if ( event.data.event === 'windows' ) {
+        windows = event.data.windows;
+        renderWindows();
+      }
+
+      if ( event.data.event === 'status' ) {
+        renderStatus( event.data );
+      }
+
+      if ( event.data.event === 'animation' ) {
+        isAnimationOn = event.data.isOn;
+        updateBubbles();
+      }
+    }
+
+    function onSoundWheel( event ) {
+      event.preventDefault();
+      webview?.postMessage({ action: 'changeVolume', delta: event.deltaY < 0 ? 2 : -2 });
+    }
+
+    function onBatteryContextMenu() {
+      webview?.postMessage({ action: 'openPowerPanel', bottom: batteryEl.getBoundingClientRect().bottom });
+    }
+
+    // Buttons keep their own right click, the Dev tools menu is for empty space only
+    function onContextMenu( event ) {
+      event.target.closest( 'button' ) && event.preventDefault();
+    }
+
+    document.addEventListener( 'pointerdown', () => webview?.postMessage({ action: 'closePowerPanel' }));
+    document.addEventListener( 'contextmenu', onContextMenu );
+    languageEl.addEventListener( 'click', () => webview?.postMessage({ action: 'switchLanguage' }));
+    soundEl.addEventListener( 'click', () => webview?.postMessage({ action: 'toggleMute' }));
+    soundEl.addEventListener( 'wheel', onSoundWheel, { passive: false });
+    networkEl.addEventListener( 'click', () => webview?.postMessage({ action: 'openSettings', page: 'network' }));
+    networkEl.addEventListener( 'contextmenu', () => webview?.postMessage({ action: 'openSettings', page: 'wifi' }));
+    batteryEl.addEventListener( 'click', () => webview?.postMessage({ action: 'openSettings', page: 'battery' }));
+    batteryEl.addEventListener( 'contextmenu', onBatteryContextMenu );
+    clockEl.addEventListener( 'click', () => webview?.postMessage({ action: 'toggleNotifications' }));
+    webview?.addEventListener( 'message', onMessage );
+
+    bubblesEl.append( ...Array.from({ length: BUBBLE_COUNT }, createBubble ));
+    lastBubbleTick = performance.now();
+    onBubbleTick();
+    updateBubbles();
+    reducedMotionQuery.addEventListener( 'change', updateBubbles );
+    renderClock();
+    setInterval( renderClock, 1000 );
+  </script>
+</body>
+</html>

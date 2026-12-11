@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Start</title>
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --backdrop-tint: rgba( 0, 0, 0, .1 );
+      --backdrop-fallback: #202020;
+      --wallpaper: none;
+      --wallpaper-blur: 20px;
+      --tile-bg: #2b2b2b;
+      --tile-bg-hover: #3a3a3a;
+      --accent: #ffd866;
+      --text: #f2f2f2;
+      --radius: 12px;
+      --gap: 16px;
+      --transition: .15s ease;
+      --menu-transition: .5s cubic-bezier( .2, .8, .2, 1 );
+        --animation-duration: .3s;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      padding: 64px 32px;
+      font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+      color: var( --text );
+      background: var( --backdrop-tint );
+    }
+
+    html[data-backdrop="wallpaper"] body {
+      background: var( --backdrop-fallback );
+    }
+
+    /* Energy Saver or disabled transparency: Windows does not blur, so the wallpaper is blurred here instead */
+    html[data-backdrop="wallpaper"] body::before {
+      position: fixed;
+      inset: calc( var( --wallpaper-blur ) * -2 );
+      z-index: -1;
+      background: linear-gradient( var( --backdrop-tint ), var( --backdrop-tint )), var( --wallpaper ) center / cover no-repeat;
+      filter: blur( var( --wallpaper-blur ));
+      content: '';
+    }
+
+    .menu {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      min-height: 0;
+      opacity: 0;
+      transform: scale( .9 );
+      will-change: opacity, transform;
+    }
+
+    .menu_isShown {
+      opacity: 1;
+      transform: scale( 1 );
+      transition: opacity var( --menu-transition ), transform var( --menu-transition );
+    }
+
+    .reset {
+      position: absolute;
+      top: -48px;
+      right: 0;
+      padding: 0;
+      font: inherit;
+      font-size: 12px;
+      color: var( --text );
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      opacity: .6;
+    }
+
+    .reset:hover,
+    .reset:focus-visible {
+      text-decoration: underline;
+      outline: none;
+      opacity: 1;
+    }
+
+    .search {
+      width: min( 560px, 100% );
+      margin-bottom: 48px;
+      padding: 14px 20px;
+      font: inherit;
+      font-size: 18px;
+      color: var( --text );
+      border: 1px solid transparent;
+      border-radius: var( --radius );
+      background: var( --tile-bg );
+      outline: none;
+        transition: border var( --animation-duration ) ease;
+    }
+
+    .search:hover {
+        border-bottom-color: var( --accent );
+    }
+
+    .search:focus {
+      border-color: var( --accent );
+    }
+
+    .apps {
+      position: relative;
+      display: grid;
+      flex: 1;
+      grid-template-columns: repeat( auto-fill, 120px );
+      justify-content: center;
+      align-content: start;
+      gap: var( --gap );
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    .apps_isFree {
+      display: block;
+      max-width: none;
+    }
+
+    .apps_isFree .app {
+      position: absolute;
+      width: 120px;
+    }
+
+    .app {
+        position: relative;
+        z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 8px;
+      font: inherit;
+      font-size: 13px;
+      color: var( --text );
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+      border: 0;
+      border-radius: var( --radius );
+      background: transparent;
+      transition: all var( --transition );
+    }
+
+    .app:hover,
+    .app:focus-visible,
+    .app_isMenuOpen {
+        z-index: 200;
+      /*background: var( --tile-bg-hover );*/
+        scale: 1.1;
+      outline: none;
+    }
+
+    .app_isDragging {
+      z-index: 200;
+      cursor: grabbing;
+    }
+
+    .app_isDimmed {
+      opacity: .3;
+    }
+
+    .app__icon {
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      font-size: 24px;
+      font-weight: 600;
+      color: var( --bg );
+      border-radius: 14px;
+      background: var( --accent );
+    }
+
+    .app__icon_isImage {
+      background: transparent;
+    }
+
+    .app__icon img {
+      width: 48px;
+      height: 48px;
+      pointer-events: none;
+    }
+
+    .power {
+      position: absolute;
+      right: 0;
+      bottom: -48px;
+      z-index: 300;
+      display: flex;
+      gap: 8px;
+    }
+
+    .power__button {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      color: var( --text );
+      cursor: pointer;
+      border: 0;
+      border-radius: var( --radius );
+      background: var( --tile-bg );
+    }
+
+    .power__button svg {
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .power__button:hover,
+    .power__button:focus-visible {
+      outline: none;
+      background: var( --tile-bg-hover );
+    }
+
+    .popup {
+      position: fixed;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+      min-width: 140px;
+      padding: 4px;
+      border-radius: 8px;
+      background: var( --tile-bg );
+      box-shadow: 0 8px 24px rgba( 0, 0, 0, .4 );
+    }
+
+    .popup_isOpen {
+      display: flex;
+    }
+
+    .popup__item {
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 13px;
+      color: var( --text );
+      text-align: left;
+      cursor: pointer;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+    }
+
+    .popup__item:hover,
+    .popup__item:focus-visible {
+      outline: none;
+      background: var( --tile-bg-hover );
+    }
+  </style>
+</head>
+<body>
+  <main class="menu">
+    <button class="reset" type="button">Сбросить расположение</button>
+    <input
+      class="search"
+      type="search"
+      placeholder="Поиск"
+      autocomplete="off"
+    >
+    <div class="apps"></div>
+    <div class="power">
+      <button
+        class="power__button"
+        type="button"
+        data-action="hibernate"
+        aria-label="Гибернация"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+      <button
+        class="power__button"
+        type="button"
+        data-action="restart"
+        aria-label="Перезагрузка"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+      </button>
+      <button
+        class="power__button"
+        type="button"
+        data-action="shutdown"
+        aria-label="Выключить"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+      </button>
+    </div>
+  </main>
+
+  <div class="popup">
+    <button class="popup__item" type="button" data-action="dim">Затемнить</button>
+    <button class="popup__item" type="button" data-action="admin">Запустить от имени администратора</button>
+  </div>
+
+  <script>
+    const POSITIONS_KEY = 'tilePositions';
+    const STASH_KEY = 'tilePositionsStash';
+    const DIMMED_KEY = 'dimmedTiles';
+    const DRAG_THRESHOLD = 4;
+    const MAX_SEARCH_RESULTS = 27;
+
+    const webview = window.chrome?.webview;
+    const menuEl = document.querySelector( '.menu' );
+    const resetEl = document.querySelector( '.reset' );
+    const searchEl = document.querySelector( '.search' );
+    const appsEl = document.querySelector( '.apps' );
+    const popupEl = document.querySelector( '.popup' );
+    const dimEl = popupEl.querySelector( '[data-action="dim"]' );
+    const adminEl = popupEl.querySelector( '[data-action="admin"]' );
+    const powerEl = document.querySelector( '.power' );
+
+    const positions = readStorage( POSITIONS_KEY ) ?? {};
+    const dimmedIds = new Set( readStorage( DIMMED_KEY ) ?? []);
+
+    let apps = [];
+    let allApps = [];
+    let pinsKey = '';
+    let popupApp = null;
+    let popupTileEl = null;
+    let stash = readStorage( STASH_KEY );
+
+    function readStorage( key ) {
+      try {
+        return JSON.parse( localStorage.getItem( key ));
+
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function writeStorage( key, value ) {
+      try {
+        if ( value === null ) {
+          localStorage.removeItem( key );
+
+        } else {
+          localStorage.setItem( key, JSON.stringify( value ));
+        }
+
+      } catch (err) {
+        console.warn( `${ key } was not saved`, err );
+      }
+    }
+
+    function replacePositions( nextPositions ) {
+      Object.keys( positions ).forEach(( key ) => delete positions[ key ]);
+      Object.assign( positions, nextPositions );
+      writeStorage( POSITIONS_KEY, positions );
+    }
+
+    function setStash( value ) {
+      stash = value;
+      writeStorage( STASH_KEY, value );
+      resetEl.textContent = stash ? 'Вернуть как было' : 'Сбросить расположение';
+    }
+
+    function onResetClick() {
+      if ( stash ) {
+        replacePositions( stash );
+        setStash( null );
+
+      } else if ( Object.keys( positions ).length ) {
+        setStash({ ...positions });
+        replacePositions({});
+      }
+
+      render();
+    }
+
+    function getAppId( app ) {
+      return `${ app.target }|${ app.args ?? '' }`;
+    }
+
+    function launch( app ) {
+      webview?.postMessage({ action: 'launch', target: app.target, args: app.args });
+    }
+
+    // Pinned apps lead, the rest of the installed apps follow; names starting with the query go first
+    function getSearchResults( query ) {
+      const pinnedNames = new Set( apps.map(( app ) => app.name.toLowerCase()));
+      const otherApps = allApps.filter(( app ) => !pinnedNames.has( app.name.toLowerCase()));
+      const matches = [ ...apps, ...otherApps ].filter(( app ) => app.name.toLowerCase().includes( query ));
+      const isPrefix = ( app ) => app.name.toLowerCase().startsWith( query );
+
+      return [
+        ...matches.filter( isPrefix ),
+        ...matches.filter(( app ) => !isPrefix( app )),
+      ].slice( 0, MAX_SEARCH_RESULTS );
+    }
+
+    function getVisibleApps() {
+      const query = searchEl.value.trim().toLowerCase();
+
+      return query ? getSearchResults( query ) : apps;
+    }
+
+    function createIcon( app ) {
+      const iconEl = document.createElement( 'span' );
+      iconEl.className = 'app__icon';
+
+      if ( app.icon ) {
+        const imageEl = document.createElement( 'img' );
+        imageEl.src = app.icon;
+        imageEl.alt = '';
+        iconEl.classList.add( 'app__icon_isImage' );
+        iconEl.append( imageEl );
+
+      } else {
+        iconEl.textContent = app.name[ 0 ];
+      }
+
+      return iconEl;
+    }
+
+    function clampPosition( tileEl, position ) {
+      const maxX = appsEl.clientWidth - tileEl.offsetWidth;
+      const maxY = appsEl.clientHeight - tileEl.offsetHeight;
+
+      return {
+        x: Math.min( Math.max( position.x, 0 ), maxX ),
+        y: Math.min( Math.max( position.y, 0 ), maxY ),
+      };
+    }
+
+    function moveTile( tileEl, position ) {
+      tileEl.style.left = `${ position.x }px`;
+      tileEl.style.top = `${ position.y }px`;
+    }
+
+    function startDrag( event, tileEl, onDrop ) {
+      if ( !appsEl.classList.contains( 'apps_isFree' ) || event.button !== 0 ) {
+        return;
+      }
+
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const startLeft = tileEl.offsetLeft;
+      const startTop = tileEl.offsetTop;
+      let isDragging = false;
+
+      function onPointerMove( moveEvent ) {
+        const deltaX = moveEvent.clientX - startX;
+        const deltaY = moveEvent.clientY - startY;
+
+        if ( !isDragging && Math.hypot( deltaX, deltaY ) < DRAG_THRESHOLD ) {
+          return;
+        }
+
+        isDragging = true;
+        tileEl.classList.add( 'app_isDragging' );
+        moveTile( tileEl, clampPosition( tileEl, { x: startLeft + deltaX, y: startTop + deltaY }));
+      }
+
+      function onPointerUp() {
+        tileEl.removeEventListener( 'pointermove', onPointerMove );
+        tileEl.removeEventListener( 'pointerup', onPointerUp );
+        tileEl.removeEventListener( 'pointercancel', onPointerUp );
+
+        if ( isDragging ) {
+          tileEl.classList.remove( 'app_isDragging' );
+          onDrop({ x: tileEl.offsetLeft, y: tileEl.offsetTop });
+        }
+      }
+
+      tileEl.setPointerCapture( event.pointerId );
+      tileEl.addEventListener( 'pointermove', onPointerMove );
+      tileEl.addEventListener( 'pointerup', onPointerUp );
+      tileEl.addEventListener( 'pointercancel', onPointerUp );
+    }
+
+    function createTile( app ) {
+      const tileEl = document.createElement( 'button' );
+      const nameEl = document.createElement( 'span' );
+      let isJustDropped = false;
+
+      function onClick() {
+        if ( isJustDropped ) {
+          isJustDropped = false;
+          return;
+        }
+
+        launch( app );
+      }
+
+      function onDrop( position ) {
+        isJustDropped = true;
+        positions[ getAppId( app ) ] = position;
+        writeStorage( POSITIONS_KEY, positions );
+        stash && setStash( null );
+      }
+
+      tileEl.className = 'app';
+      dimmedIds.has( getAppId( app )) && tileEl.classList.add( 'app_isDimmed' );
+      nameEl.textContent = app.name;
+      tileEl.append( createIcon( app ), nameEl );
+      tileEl.addEventListener( 'click', onClick );
+      tileEl.addEventListener( 'pointerdown', ( event ) => startDrag( event, tileEl, onDrop ));
+      tileEl.addEventListener( 'contextmenu', ( event ) => openPopup( event, app, tileEl ));
+
+      return tileEl;
+    }
+
+    function openPopup( event, app, tileEl ) {
+      event.preventDefault();
+      const isPinned = apps.includes( app );
+      const canRunAsAdmin = isPinned ? !app.args?.startsWith( 'shell:AppsFolder\\' ) : Boolean( app.canRunAsAdmin );
+
+      if ( !isPinned && !canRunAsAdmin ) {
+        return;
+      }
+
+      closePopup();
+      popupApp = app;
+      popupTileEl = tileEl;
+      tileEl.classList.add( 'app_isMenuOpen' );
+      dimEl.textContent = dimmedIds.has( getAppId( app )) ? 'Показать' : 'Затемнить';
+      dimEl.hidden = !isPinned;
+      adminEl.hidden = !canRunAsAdmin;
+      popupEl.classList.add( 'popup_isOpen' );
+
+      const x = Math.min( event.clientX, window.innerWidth - popupEl.offsetWidth );
+      const y = Math.min( event.clientY, window.innerHeight - popupEl.offsetHeight );
+      popupEl.style.left = `${ x }px`;
+      popupEl.style.top = `${ y }px`;
+    }
+
+    function closePopup() {
+      popupApp = null;
+      popupTileEl?.classList.remove( 'app_isMenuOpen' );
+      popupTileEl = null;
+      popupEl.classList.remove( 'popup_isOpen' );
+    }
+
+    function onAdminClick() {
+      const app = popupApp;
+      closePopup();
+
+      if ( !app ) {
+        return;
+      }
+
+      webview?.postMessage({ action: 'launchAsAdmin', target: app.target, args: app.args });
+    }
+
+    function onDimClick() {
+      const app = popupApp;
+      closePopup();
+
+      if ( !app ) {
+        return;
+      }
+
+      const id = getAppId( app );
+
+      if ( dimmedIds.has( id )) {
+        dimmedIds.delete( id );
+
+      } else {
+        dimmedIds.add( id );
+      }
+
+      writeStorage( DIMMED_KEY, [ ...dimmedIds ]);
+      render();
+    }
+
+    function onDocumentPointerDown( event ) {
+      !popupEl.contains( event.target ) && closePopup();
+    }
+
+    function onPowerClick( event ) {
+      const action = event.target.closest( '.power__button' )?.dataset.action;
+
+      action && webview?.postMessage({ action });
+    }
+
+    function render() {
+      const visibleApps = getVisibleApps();
+      const tiles = visibleApps.map( createTile );
+
+      appsEl.classList.remove( 'apps_isFree' );
+      appsEl.replaceChildren( ...tiles );
+
+      if ( searchEl.value.trim()) {
+        return;
+      }
+
+      // offsets ignore the show animation's transform, unlike getBoundingClientRect
+      const gridLeft = appsEl.offsetLeft;
+      const gridPositions = tiles.map(( tileEl ) => ({ x: tileEl.offsetLeft, y: tileEl.offsetTop }));
+
+      appsEl.classList.add( 'apps_isFree' );
+      const shiftX = gridLeft - appsEl.offsetLeft;
+
+      tiles.forEach(( tileEl, index ) => {
+        const defaultPosition = { x: gridPositions[ index ].x + shiftX, y: gridPositions[ index ].y };
+        moveTile( tileEl, clampPosition( tileEl, positions[ getAppId( visibleApps[ index ]) ] ?? defaultPosition ));
+      });
+    }
+
+    function onMessage( event ) {
+      if ( event.data.event === 'shown' ) {
+        event.data.accent && document.documentElement.style.setProperty( '--accent', event.data.accent );
+        document.documentElement.dataset.backdrop = event.data.blur ? 'blur' : 'wallpaper';
+        document.documentElement.style.setProperty( '--wallpaper', event.data.wallpaper ? `url("${ event.data.wallpaper }")` : 'none' );
+        onShown();
+      }
+
+      if ( event.data.event === 'hiding' ) {
+        closePopup();
+        menuEl.classList.remove( 'menu_isShown' );
+        requestAnimationFrame(() => requestAnimationFrame(() => webview?.postMessage({ action: 'hidden' })));
+      }
+
+      if ( event.data.event === 'pins' ) {
+        const nextPinsKey = JSON.stringify( event.data.pins );
+
+        if ( nextPinsKey !== pinsKey ) {
+          pinsKey = nextPinsKey;
+          apps = event.data.pins;
+          render();
+        }
+      }
+
+      if ( event.data.event === 'allApps' ) {
+        allApps = event.data.apps;
+        searchEl.value.trim() && render();
+      }
+    }
+
+    function onSearchKeydown( event ) {
+      const [ firstApp ] = getVisibleApps();
+
+      event.key === 'Enter' && firstApp && launch( firstApp );
+    }
+
+    function onShown() {
+      closePopup();
+      const hadQuery = searchEl.value.trim();
+      searchEl.value = '';
+      hadQuery && render();
+      menuEl.classList.remove( 'menu_isShown' );
+      searchEl.focus();
+
+      // two frames guarantee the scaled-down state is painted before the window fades in
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        menuEl.classList.add( 'menu_isShown' );
+        webview?.postMessage({ action: 'ready' });
+      }));
+    }
+
+    setStash( stash );
+    resetEl.addEventListener( 'click', onResetClick );
+    dimEl.addEventListener( 'click', onDimClick );
+    adminEl.addEventListener( 'click', onAdminClick );
+    powerEl.addEventListener( 'click', onPowerClick );
+    document.addEventListener( 'pointerdown', onDocumentPointerDown );
+    searchEl.addEventListener( 'input', render );
+    window.addEventListener( 'resize', render );
+    searchEl.addEventListener( 'keydown', onSearchKeydown );
+    webview?.addEventListener( 'message', onMessage );
+    webview?.postMessage({ action: 'getPins' });
+    !webview && menuEl.classList.add( 'menu_isShown' );
+  </script>
+</body>
+</html>

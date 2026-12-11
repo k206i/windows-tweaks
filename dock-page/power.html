@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Power</title>
+  <style>
+    :root {
+      --background: rgba( 0, 0, 0, .9 );
+      --accent: #ffd866;
+      --text: #f2f2f2;
+      --text-muted: rgba( 242, 242, 242, .6 );
+      --item-hover: rgba( 255, 255, 255, .08 );
+      --item-active: rgba( 255, 255, 255, .12 );
+      --separator: rgba( 255, 255, 255, .1 );
+      --switch-knob-on: #000;
+      --button-border-radius: 4px;
+      --transition: .3s ease;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin: 0;
+      padding: 8px;
+      overflow: hidden;
+      font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+      font-size: 13px;
+      color: var( --text );
+      user-select: none;
+      background: var( --background );
+    }
+
+    .title {
+      padding: 4px 12px 8px;
+      font-size: 12px;
+      color: var( --text-muted );
+    }
+
+    .mode {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      font: inherit;
+      color: var( --text );
+      text-align: left;
+      border: 0;
+      border-radius: var( --button-border-radius );
+      outline: none;
+      background: transparent;
+      transition: background var( --transition );
+    }
+
+    .mode:hover {
+      background: var( --item-hover );
+    }
+
+    .mode_isActive {
+      background: var( --item-active );
+    }
+
+    .mode_isActive::before {
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      left: 0;
+      width: 3px;
+      border-radius: 2px;
+      background: var( --accent );
+      content: '';
+    }
+
+    .mode[hidden] {
+      display: none;
+    }
+
+    .separator {
+      height: 1px;
+      margin: 4px 12px;
+      background: var( --separator );
+    }
+
+    .switch {
+      position: relative;
+      width: 32px;
+      height: 18px;
+      margin-left: auto;
+      border: 1px solid var( --text-muted );
+      border-radius: 9px;
+      transition: background var( --transition ), border-color var( --transition );
+    }
+
+    .switch::after {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var( --text );
+      transition: transform var( --transition );
+      content: '';
+    }
+
+    .switch_isOn {
+      border-color: var( --accent );
+      background: var( --accent );
+    }
+
+    .switch_isOn::after {
+      background: var( --switch-knob-on );
+      transform: translateX( 14px );
+    }
+
+    .mode svg {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* State that arrives with the panel opening is applied without transitions */
+    .power_isInstant *,
+    .power_isInstant *::before,
+    .power_isInstant *::after {
+      transition: none;
+    }
+  </style>
+</head>
+<body class="power">
+  <div class="title">Режим питания · <span class="title__source"></span></div>
+
+  <button class="mode" type="button" data-mode="efficiency">
+    <svg viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14z"/><path d="M5 19l8-8"/></svg>
+    Энергоэффективность
+  </button>
+  <button class="mode" type="button" data-mode="balanced">
+    <svg viewBox="0 0 24 24"><path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/></svg>
+    Сбалансированный
+  </button>
+  <button class="mode" type="button" data-mode="performance">
+    <svg viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 17l5-6"/></svg>
+    Производительность
+  </button>
+
+  <div class="separator" data-battery-only></div>
+  <button class="mode" type="button" data-action="energySaver" data-battery-only>
+    <svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10.5v3"/><path d="M7 15c0-3 2-5 6-5 0 3-2 5-6 5z"/></svg>
+    Экономия энергии
+    <span class="switch"></span>
+  </button>
+
+  <script>
+    const CLOSE_DELAY = 350;
+
+    const webview = window.chrome?.webview;
+    const sourceEl = document.querySelector( '.title__source' );
+    const modeEls = document.querySelectorAll( '.mode[data-mode]' );
+    const batteryOnlyEls = document.querySelectorAll( '[data-battery-only]' );
+    const energySaverEl = document.querySelector( '[data-action="energySaver"]' );
+    const switchEl = document.querySelector( '.switch' );
+
+    let isEnergySaver = false;
+    let closeTimer = null;
+
+    function renderState( state ) {
+      clearTimeout( closeTimer );
+      closeTimer = null;
+      document.body.classList.add( 'power_isInstant' );
+      state.accent && document.documentElement.style.setProperty( '--accent', state.accent );
+      sourceEl.textContent = state.isAc ? 'от сети' : 'от батареи';
+      modeEls.forEach(( modeEl ) => modeEl.classList.toggle( 'mode_isActive', modeEl.dataset.mode === state.mode ));
+      batteryOnlyEls.forEach(( el ) => { el.hidden = state.isAc; });
+      isEnergySaver = state.isEnergySaver;
+      switchEl.classList.toggle( 'switch_isOn', isEnergySaver );
+
+      // Reading the layout applies the new state while transitions are still off
+      void document.body.offsetWidth;
+      document.body.classList.remove( 'power_isInstant' );
+    }
+
+    // The panel closes itself once the switch or the highlight has finished moving
+    function closeAfterAnimation() {
+      closeTimer = setTimeout(() => webview?.postMessage({ action: 'close' }), CLOSE_DELAY );
+    }
+
+    function onModeClick( modeEl ) {
+      if ( closeTimer ) {
+        return;
+      }
+
+      modeEls.forEach(( el ) => el.classList.toggle( 'mode_isActive', el === modeEl ));
+      webview?.postMessage({ action: 'setPowerMode', mode: modeEl.dataset.mode });
+      closeAfterAnimation();
+    }
+
+    function onEnergySaverClick() {
+      if ( closeTimer ) {
+        return;
+      }
+
+      isEnergySaver = !isEnergySaver;
+      switchEl.classList.toggle( 'switch_isOn', isEnergySaver );
+      webview?.postMessage({ action: 'setEnergySaver', isOn: isEnergySaver });
+      closeAfterAnimation();
+    }
+
+    function onMessage( event ) {
+      event.data.event === 'state' && renderState( event.data );
+    }
+
+    function onKeyDown( event ) {
+      event.key === 'Escape' && webview?.postMessage({ action: 'close' });
+    }
+
+    modeEls.forEach(( modeEl ) => modeEl.addEventListener( 'click', () => onModeClick( modeEl )));
+    energySaverEl.addEventListener( 'click', onEnergySaverClick );
+    webview?.addEventListener( 'message', onMessage );
+    document.addEventListener( 'keydown', onKeyDown );
+  </script>
+</body>
+</html>
