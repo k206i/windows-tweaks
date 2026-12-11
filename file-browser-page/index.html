@@ -80,6 +80,27 @@
       content: '';
     }
 
+    /* Ivy frame above every panel, clicks pass through; the art is drawn for 200% screens, so it shows at half size */
+    .decor {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .decor__corner {
+      position: absolute;
+    }
+
+    /* Pushed past the window edges, so the vine seems to grow in from outside */
+    .decor__corner_bottomRight {
+      right: -8px;
+      bottom: -8px;
+      width: 158px;
+      height: 107px;
+      background: url( "ivy/ivy_menu_bottom_right.png" ) no-repeat right bottom / contain;
+    }
+
     .toolbar {
       display: flex;
       align-items: center;
@@ -420,7 +441,7 @@
 
     .menu {
       position: fixed;
-      z-index: 1;
+      z-index: 2;
       display: none;
       min-width: 180px;
       padding: 4px;
@@ -432,6 +453,19 @@
 
     .menu_isOpen {
       display: block;
+    }
+
+    /* Ivy curls round the top right corner: above the menu background, under its items */
+    .menu::before {
+      position: absolute;
+      top: -18px;
+      right: -22px;
+      z-index: -1;
+      width: 173px;
+      height: 119px;
+      pointer-events: none;
+      background: url( "ivy/ivy_menu_top_right.png" ) no-repeat right top / contain;
+      content: '';
     }
 
     .menu__item {
@@ -459,6 +493,9 @@
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
+  <div class="decor" aria-hidden="true">
+    <div class="decor__corner decor__corner_bottomRight"></div>
+  </div>
 
   <header class="toolbar">
     <button class="toolbar__button" type="button" data-action="back" aria-label="Назад" disabled>
